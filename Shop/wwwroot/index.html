@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Shop</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:auto;padding:16px}li{margin:6px 0}input{padding:6px}button{padding:6px 10px}</style>
+</head>
+<body>
+<h1>My Shop</h1>
+<p><input id="email" placeholder="Email"> <input id="password" type="password" placeholder="Password (8+)">
+<button onclick="register()">Register</button> <button onclick="login()">Login</button></p>
+<p id="msg"></p>
+<h2>Products</h2><ul id="products"></ul>
+<h2>Cart</h2><ul id="cart"></ul>
+<button onclick="checkout()">Checkout</button>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+async function call(url, body) {
+  const r = await fetch('/api' + url, body === undefined ? {} :
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) { say(r.status === 401 ? 'Please log in (check email/password)' : data?.error ?? 'Error'); throw r.status; }
+  return data;
+}
+const creds = () => ({ email: $('email').value, password: $('password').value });
+async function register() { await call('/register', creds()); say('Registered, now log in'); }
+async function login() { const u = await call('/login', creds()); say('Welcome ' + u.email); showCart(); }
+function li(list, text, btn) {
+  const el = document.createElement('li'); el.textContent = text + ' ';
+  if (btn) el.append(btn); $(list).append(el);
+}
+async function showProducts() {
+  const items = await call('/products'); $('products').textContent = '';
+  for (const p of items) {
+    const b = document.createElement('button'); b.textContent = 'Add to cart';
+    b.onclick = async () => { await call('/cart', { productId: p.id, quantity: 1 }); say('Added'); showCart(); };
+    li('products', `${p.name} - ${p.price} EGP (stock: ${p.stock})`, b);
+  }
+}
+async function showCart() {
+  const items = await call('/cart'); $('cart').textContent = '';
+  for (const i of items) li('cart', `${i.name} x ${i.quantity} = ${i.unitPrice * i.quantity} EGP`);
+}
+async function checkout() {
+  const o = await call('/checkout', {}); say(`Order #${o.id} paid (demo). Total: ${o.total} EGP`);
+  showCart(); showProducts();
+}
+showProducts();
+</script>
+</body>
+</html>
